@@ -14,10 +14,8 @@
 const float GameControllerManager::DIRECTION_X_THRESHOLD = 0.3f;
 const float GameControllerManager::DIRECTION_Y_THRESHOLD = 0.3f;
 
-#define DEADZONE(d) { (d), (1.0f / (1.0f - d)) }
-// 0.3051f
-float GameControllerManager::_deadzonesX[][2] = { DEADZONE(0.3f), DEADZONE(0.3f) }; // Java: { DEADZONE(0.15f), DEADZONE(0.20f) };
-float GameControllerManager::_deadzonesY[][2] = { DEADZONE(0.3f), DEADZONE(0.3f) }; // Java: { DEADZONE(0.15f), DEADZONE(0.20f) };
+float GameControllerManager::_rawStickX[2] = {};
+float GameControllerManager::_rawStickY[2] = {};
 std::vector<GameController::ButtonEvent> GameControllerManager::_inputs;
 GameController::ButtonState GameControllerManager::_states[];
 size_t GameControllerManager::_index = -1;
@@ -104,21 +102,8 @@ void GameControllerManager::feedStickX(GameController::StickID stickId, bool tou
 		return;
 
 	int index = stickId - 1;
-	float deadzone = _deadzonesX[index][0], deadzone_mod = _deadzonesX[index][1];
-
-	isTouchedValues[index] = touched;
-	if (x >= deadzone)
-		x = (x - deadzone) * deadzone_mod;
-	else if (x <= -deadzone)
-		x = (x + deadzone) * deadzone_mod;
-	else
-		x = 0;
-	stickValuesX[index] = x; // LCE has a deadzone of 20000, ~0.3f on 360
-
-	inReset = false;
-
-	if (x != 0.0f)
-		Minecraft::SetInputMethod(InputMethod::CONTROLLER);
+	_rawStickX[index] = x;
+	_updateStick(index, touched);
 }
 
 void GameControllerManager::feedStickY(GameController::StickID stickId, bool touched, float y)
@@ -127,27 +112,45 @@ void GameControllerManager::feedStickY(GameController::StickID stickId, bool tou
 		return;
 
 	int index = stickId - 1;
-	float deadzone = _deadzonesY[index][0], deadzone_mod = _deadzonesY[index][1];
+	_rawStickY[index] = y;
+	_updateStick(index, touched);
+}
+
+void GameControllerManager::_updateStick(int index, bool touched)
+{
+	const float deadzone = 0.15f;
+	float x = _rawStickX[index];
+	float y = _rawStickY[index];
+	float magnitude = sqrtf(x * x + y * y);
+	float directionMagnitude = magnitude;
 
 	isTouchedValues[index] = touched;
-	if (y >= deadzone)
-		y = (y - deadzone) * deadzone_mod;
-	else if (y <= -deadzone)
-		y = (y + deadzone) * deadzone_mod;
+	if (magnitude <= deadzone)
+	{
+		stickValuesX[index] = 0.0f;
+		stickValuesY[index] = 0.0f;
+	}
 	else
-		y = 0;
-	stickValuesY[index] = y; // LCE has a deadzone of 20000, ~0.3f on 360
-
-	inReset = false;
-
-	if (y != 0.0f)
+	{
+		if (magnitude > 1.0f)
+			magnitude = 1.0f;
+		float scaledMagnitude = (magnitude - deadzone) / (1.0f - deadzone);
+		stickValuesX[index] = x / directionMagnitude * scaledMagnitude;
+		stickValuesY[index] = y / directionMagnitude * scaledMagnitude;
 		Minecraft::SetInputMethod(InputMethod::CONTROLLER);
+	}
+	inReset = false;
 }
 
 void GameControllerManager::feedStick(GameController::StickID stickId, bool touched, float x, float y)
 {
-	feedStickX(stickId, touched, x);
-	feedStickY(stickId, touched, y);
+	if (!isValidStick(stickId))
+		return;
+
+	int index = stickId - 1;
+	_rawStickX[index] = x;
+	_rawStickY[index] = y;
+	_updateStick(index, touched);
 }
 
 void GameControllerManager::feedStick(GameController::StickID stickId, bool touched, const Vec2& vec)

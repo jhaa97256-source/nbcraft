@@ -43,6 +43,7 @@ public:
 	void setPrimaryGameController(SDL_GameController* controller) { m_pController = controller; }
 	void gameControllerAdded(int32_t index);
 	void gameControllerRemoved(int32_t index);
+	void pollGameController();
 
 public:
 	static bool GetMouseButtonState(const SDL_Event& event);

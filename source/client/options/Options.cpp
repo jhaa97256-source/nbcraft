@@ -13,6 +13,9 @@
 #include "thirdparty/SDL/SDL_gamecontroller.h"
 
 #include "Options.hpp"
+#ifndef NBC_WEBOS
+#define NBC_WEBOS 0
+#endif
 #include "common/Logger.hpp"
 #include "compat/KeyCodes.hpp"
 #include "client/app/Minecraft.hpp"
@@ -68,12 +71,12 @@ Options::Options(Minecraft* mc, const std::string& folderPath) :
 	, m_masterVolume("audio_master", "options.sound", 1.0f)
 	, m_sensitivity("ctrl_sensitivity", "options.sensitivity", 0.5f)
 	, m_invertMouse("ctrl_invertmouse", "options.invertMouse", false)
-	, m_viewDistance("gfx_viewdistance", "options.renderDistance", 2, ValuesBuilder().add("options.renderDistance.tiny").add("options.renderDistance.short").add("options.renderDistance.normal").add("options.renderDistance.far"), true)
+	, m_viewDistance("gfx_viewdistance", "options.renderDistance", NBC_WEBOS ? 0 : 2, ValuesBuilder().add("options.renderDistance.tiny").add("options.renderDistance.short").add("options.renderDistance.normal").add("options.renderDistance.far"), true)
 	, m_viewBobbing("gfx_bobview", "options.viewBobbing", true)
 	, m_anaglyphs("gfx_3danaglyphs", "options.anaglyph", false)
-	, m_fancyGraphics("gfx_fancygraphics", "options.fancyGraphics", true)
-	, m_ambientOcclusion("gfx_smoothlighting", "options.ao", Minecraft::useAmbientOcclusion)
-	, m_fancySky("gfx_fancysky", "options.fancySky", true)
+	, m_fancyGraphics("gfx_fancygraphics", "options.fancyGraphics", !NBC_WEBOS)
+	, m_ambientOcclusion("gfx_smoothlighting", "options.ao", NBC_WEBOS ? false : Minecraft::useAmbientOcclusion)
+	, m_fancySky("gfx_fancysky", "options.fancySky", !NBC_WEBOS)
 	, m_difficulty("misc_difficulty", "options.difficulty", 2, ValuesBuilder().add("options.difficulty.peaceful").add("options.difficulty.easy").add("options.difficulty.normal").add("options.difficulty.hard"), true)
 	, m_hideGui("gfx_hidegui", "options.hideGui", false)
 	, m_thirdPerson("gfx_thirdperson", "options.thirdPerson", 0)
@@ -90,7 +93,7 @@ Options::Options(Minecraft* mc, const std::string& folderPath) :
 	, m_blockOutlines("gfx_blockoutlines", "options.blockOutlines", !AppPlatform::singleton()->isTouchscreen())
 	, m_fancyGrass("gfx_fancygrass", "options.fancyGrass", true)
 	, m_biomeColors("gfx_biomecolors", "options.biomeColors", true)
-	, m_splitControls("ctrl_split", "options.splitControls", false)
+	, m_splitControls("ctrl_split", "options.splitControls", NBC_WEBOS)
 	, m_dynamicHand("gfx_dynamichand", "options.dynamicHand", true)
 	, m_menuPanorama("misc_menupano", "options.menuPanorama", true)
 	, m_lang("gfx_lang", "options.lang", "en_us")

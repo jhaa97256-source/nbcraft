@@ -18,10 +18,11 @@ private:
 	static const float DIRECTION_X_THRESHOLD;
 	static const float DIRECTION_Y_THRESHOLD;
 
-	static float _deadzonesX[2][2], _deadzonesY[2][2];
+	static float _rawStickX[2], _rawStickY[2];
 	static std::vector<GameController::ButtonEvent> _inputs;
 	static GameController::ButtonState _states[GameController::BUTTON_MAX];
 	static size_t _index;
+	static void _updateStick(int index, bool touched);
 
 public:
 	static void feedButton(GameController::ButtonState, GameController::EngineButtonID);
