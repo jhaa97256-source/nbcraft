@@ -1,0 +1,103 @@
+name: Build webOS IPK
+
+on:
+  push:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build wget tar xz-utils binutils file
+
+      - name: Download and extract webOS ARM SDK
+        run: |
+          sudo mkdir -p /opt/webos-sdk
+          wget -qO /tmp/webos-sdk.tar.xz https://github.com
+          sudo tar -xJf /tmp/webos-sdk.tar.xz -C /opt/webos-sdk --strip-components=1
+          sudo /opt/webos-sdk/relocate-sdk.sh
+
+      - name: Configure and compile ARM binary
+        run: |
+          source /opt/webos-sdk/environment-setup
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=/opt/webos-sdk/share/buildroot/toolchainfile.cmake
+          cmake --build build --parallel
+
+      - name: Package webOS IPK
+        run: |
+          mkdir -p pkg/data/usr/palm/applications/com.nbcraft.webos
+          mkdir -p pkg/control dist
+
+          # Copy compiled binary and assets
+          BIN_PATH=$(find build -maxdepth 3 -type f -executable -name "*nbcraft*" | head -n 1)
+          cp "$BIN_PATH" pkg/data/usr/palm/applications/com.nbcraft.webos/nbcraft
+          chmod +x pkg/data/usr/palm/applications/com.nbcraft.webos/nbcraft
+
+          if [ -d "assets" ]; then cp -r assets pkg/data/usr/palm/applications/com.nbcraft.webos/; fi
+          if [ -d "resources" ]; then cp -r resources pkg/data/usr/palm/applications/com.nbcraft.webos/; fi
+          if [ -d "data" ]; then cp -r data pkg/data/usr/palm/applications/com.nbcraft.webos/; fi
+
+          # Create appinfo.json if missing
+          if [ -f "appinfo.json" ]; then
+            cp appinfo.json pkg/data/usr/palm/applications/com.nbcraft.webos/
+          else
+            cat << 'EOF' > pkg/data/usr/palm/applications/com.nbcraft.webos/appinfo.json
+          {
+            "id": "com.nbcraft.webos",
+            "version": "1.0.0",
+            "vendor": "nbcraft",
+            "type": "native",
+            "main": "nbcraft",
+            "title": "nbcraft",
+            "icon": "icon.png"
+          }
+          EOF
+          fi
+
+          # Create icon placeholder if missing
+          if [ -f "icon.png" ]; then
+            cp icon.png pkg/data/usr/palm/applications/com.nbcraft.webos/
+          else
+            printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x50\x00\x00\x00\x50\x08\x06\x00\x00\x00\x73\x70\x33\x13\x00\x00\x00\x0bIDATx\x9cc\x60\x00\x00\x00\x02\x00\x01\xe5\x27\xde\xfc\x00\x00\x00\x00IEND\xaeB`\x82' > pkg/data/usr/palm/applications/com.nbcraft.webos/icon.png
+          fi
+
+          # Create control file and build .ipk
+          cat << 'EOF' > pkg/control/control
+          Package: com.nbcraft.webos
+          Version: 1.0.0
+          Section: misc
+          Priority: optional
+          Architecture: armv7a
+          Maintainer: nbcraft
+          Description: nbcraft port for LG webOS
+          EOF
+
+          echo "2.0" > pkg/debian-binary
+          tar -czf pkg/control.tar.gz -C pkg/control .
+          tar -czf pkg/data.tar.gz -C pkg/data .
+          ar r dist/com.nbcraft.webos_1.0.0_arm.ipk pkg/debian-binary pkg/control.tar.gz pkg/data.tar.gz
+
+      - name: Upload IPK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nbcraft-webos-ipk
+          path: dist/com.nbcraft.webos_1.0.0_arm.ipk
+
+      - name: Publish IPK to GitHub Releases (Direct HTTPS Link)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-webos
+          name: nbcraft webOS ARM Build
+          files: dist/com.nbcraft.webos_1.0.0_arm.ipk
