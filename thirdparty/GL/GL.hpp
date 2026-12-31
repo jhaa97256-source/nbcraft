@@ -42,6 +42,7 @@
 		#define glFogi glFogx
 	#else
 		#include <GLES/gl.h>
+		#include <GLES/glext.h>
 	#endif
     #ifndef GL_NONE
         #define GL_NONE 0x0

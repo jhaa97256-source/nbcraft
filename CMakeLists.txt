@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.16.0)
 project(nbcraft)
 
+set(NBC_WEBOS_DEFAULT OFF)
+if(CMAKE_CXX_COMPILER MATCHES "arm-webos-linux-gnueabi")
+  set(NBC_WEBOS_DEFAULT ON)
+endif()
+option(NBC_WEBOS "Build for LG webOS using the webOS SDK" ${NBC_WEBOS_DEFAULT})
+
 # Store Output In Top-Level Build Directory
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
