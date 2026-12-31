@@ -1,12 +1,10 @@
 name: Build webOS IPK
 
 on:
-  push:
-    branches: [ master, main ]
   workflow_dispatch:
-
-permissions:
-  contents: write
+  push:
+    paths:
+      - '.github/workflows/build-webos.yml'
 
 jobs:
   build-ipk:
@@ -14,19 +12,21 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Install host build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build wget curl jq tar gzip binutils file
+          sudo apt-get install -y cmake ninja-build tar gzip binutils file
 
       - name: Download and extract webOS ARM SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo mkdir -p /opt/webos-sdk
-          SDK_URL=$(curl -s https://github.com | jq -r '[.[].assets[] | select(.name | test("x86_64.*\\.tar\\.gz$"))][0].browser_download_url')
-          echo "Downloading SDK from: $SDK_URL"
-          wget -qO /tmp/webos-sdk.tar.gz "$SDK_URL"
-          sudo tar -xzf /tmp/webos-sdk.tar.gz -C /opt/webos-sdk --strip-components=1
+          gh release download 2026.08-webos -R openlgtv/buildroot-nc4 -p "arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz" -D /tmp
+          sudo tar -xzf /tmp/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz -C /opt/webos-sdk --strip-components=1
           sudo /opt/webos-sdk/relocate-sdk.sh
 
       - name: Configure and compile ARM binary
@@ -46,9 +46,9 @@ jobs:
           cp "$BIN_PATH" pkg/data/usr/palm/applications/com.nbcraft.webos/nbcraft
           chmod +x pkg/data/usr/palm/applications/com.nbcraft.webos/nbcraft
 
-          if [ -d "assets" ]; then cp -r assets pkg/data/usr/palm/applications/com.nbcraft.webos/; fi
-          if [ -d "resources" ]; then cp -r resources pkg/data/usr/palm/applications/com.nbcraft.webos/; fi
-          if [ -d "data" ]; then cp -r data pkg/data/usr/palm/applications/com.nbcraft.webos/; fi
+          for dir in assets game resources data; do
+            [ -d "$dir" ] && cp -r "$dir" pkg/data/usr/palm/applications/com.nbcraft.webos/
+          done
 
           if [ -f "appinfo.json" ]; then
             cp appinfo.json pkg/data/usr/palm/applications/com.nbcraft.webos/
@@ -87,15 +87,8 @@ jobs:
           tar -czf pkg/data.tar.gz -C pkg/data .
           ar r dist/com.nbcraft.webos_1.0.0_arm.ipk pkg/debian-binary pkg/control.tar.gz pkg/data.tar.gz
 
-      - name: Upload IPK as Workflow Artifact
+      - name: Upload IPK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: nbcraft-webos-ipk
           path: dist/com.nbcraft.webos_1.0.0_arm.ipk
-
-      - name: Publish IPK to GitHub Releases (Direct HTTPS Link)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.0-webos
-          name: nbcraft webOS ARM Build
-          files: dist/com.nbcraft.webos_1.0.0_arm.ipk
