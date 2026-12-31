@@ -24,10 +24,13 @@ void AppPlatform_sdl2::_init(SDL_Window *window)
 
 	// Look for a pre-existing controller
 	m_pController = _findGameController();
+	SDL_ShowCursor(m_pController ? SDL_DISABLE : SDL_ENABLE);
 }
 
 AppPlatform_sdl2::~AppPlatform_sdl2()
 {
+	if (m_pController)
+		SDL_GameControllerClose(m_pController);
 }
 
 SDL_GameController* AppPlatform_sdl2::_findGameController()
@@ -156,6 +159,7 @@ void AppPlatform_sdl2::gameControllerAdded(int32_t index)
 	if (!getPrimaryGameController())
 	{
 		setPrimaryGameController(SDL_GameControllerOpen(index));
+		SDL_ShowCursor(getPrimaryGameController() ? SDL_DISABLE : SDL_ENABLE);
 		GameControllerManager::reset();
 	}
 }
@@ -163,14 +167,23 @@ void AppPlatform_sdl2::gameControllerAdded(int32_t index)
 void AppPlatform_sdl2::gameControllerRemoved(int32_t index)
 {
 	SDL_GameController* controller = getPrimaryGameController();
-	SDL_JoystickID joystickId = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
 	// Check if current controller has been removed
-	if (controller && index == joystickId)
+	if (controller && index == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)))
 	{
 		SDL_GameControllerClose(controller);
 		// Hunt for a new primary controller
 		setPrimaryGameController(_findGameController());
+		SDL_ShowCursor(getPrimaryGameController() ? SDL_DISABLE : SDL_ENABLE);
 	}
+}
+
+void AppPlatform_sdl2::pollGameController()
+{
+	if (!m_pController || !SDL_GameControllerGetAttached(m_pController))
+		return;
+
+	for (int axis = SDL_CONTROLLER_AXIS_LEFTX; axis <= SDL_CONTROLLER_AXIS_TRIGGERRIGHT; ++axis)
+		handleControllerAxisEvent(0, uint8_t(axis), SDL_GameControllerGetAxis(m_pController, SDL_GameControllerAxis(axis)));
 }
 
 bool AppPlatform_sdl2::GetMouseButtonState(const SDL_Event& event)

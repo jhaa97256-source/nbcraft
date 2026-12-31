@@ -7,6 +7,7 @@
  ********************************************************************/
 
 #include "LevelRenderer.hpp"
+#include <cfloat>
 
 #include "common/Logger.hpp"
 #include "common/Mth.hpp"
@@ -1159,6 +1160,34 @@ typedef ChunkVector::iterator ChunkVectorIterator;
 
 bool LevelRenderer::updateDirtyChunks(const Entity& camera, bool force)
 {
+#ifdef NBC_WEBOS
+	if (m_dirtyChunks.empty())
+		return true;
+
+	ChunkVectorIterator nearest = m_dirtyChunks.end();
+	float nearestDistance = FLT_MAX;
+	for (ChunkVectorIterator it = m_dirtyChunks.begin(); it != m_dirtyChunks.end(); ++it)
+	{
+		Chunk* pChunk = *it;
+		if (!pChunk || (!force && !pChunk->m_bVisible))
+			continue;
+		float distance = pChunk->distanceToSqr(camera);
+		if (distance < nearestDistance)
+		{
+			nearest = it;
+			nearestDistance = distance;
+		}
+	}
+
+	if (nearest == m_dirtyChunks.end())
+		return false;
+
+	Chunk* pChunk = *nearest;
+	pChunk->rebuild();
+	pChunk->setClean();
+	m_dirtyChunks.erase(nearest);
+	return m_dirtyChunks.empty();
+#else
 	constexpr int C_MAX = 3;
 	DirtyChunkSorter dcs(camera);
 	Chunk* pChunks[C_MAX] = { nullptr };
@@ -1263,6 +1292,7 @@ bool LevelRenderer::updateDirtyChunks(const Entity& camera, bool force)
 		m_dirtyChunks.erase(m_dirtyChunks.begin() + nr3, m_dirtyChunks.end());
 
 	return pendingChunkRemoved + nr2 == pendingChunkSize;
+#endif
 }
 
 void LevelRenderer::renderCracks(const Entity& camera, const HitResult& hr, int mode, const ItemStack* inventoryItem, float a)

@@ -62,7 +62,7 @@ endif()
 
 if(NBC_GFX_API STREQUAL "OGL")
     # OpenGL
-    if(ANDROID)
+    if(ANDROID OR NBC_WEBOS)
         find_library(GLES_LIB GLESv1_CM REQUIRED)
         target_link_libraries(nbcraft-core PUBLIC "${GLES_LIB}")
         target_compile_definitions(nbcraft-core PUBLIC USE_GLES)

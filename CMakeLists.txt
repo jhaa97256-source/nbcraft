@@ -29,6 +29,19 @@ endif()
 
 add_compile_options(-Wall -Wignored-qualifiers -Wvariadic-macros -pedantic -Wno-long-long -Wno-c++11-long-long -Wno-newline-eof -Wno-empty-translation-unit)
 
+if(NBC_WEBOS)
+    add_compile_definitions(NBC_WEBOS=1)
+    add_compile_options(
+        -O3
+        -mcpu=cortex-a9
+        -mfpu=neon
+        -ffast-math
+        -ffunction-sections
+        -fdata-sections
+    )
+    add_link_options(-Wl,--gc-sections -s)
+endif()
+
 if(WERROR)
     add_compile_options(-Werror)
 endif()

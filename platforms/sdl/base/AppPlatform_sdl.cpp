@@ -64,6 +64,9 @@ void AppPlatform_sdl::_init(std::string storageDir)
 			m_bIsTouchscreen = false;
 		}
 	}
+#ifdef NBC_WEBOS
+	m_bIsTouchscreen = false;
+#endif
 
 	clearDiff();
 }
@@ -172,6 +175,10 @@ int AppPlatform_sdl::checkLicense()
 void AppPlatform_sdl::setVSyncEnabled(bool enabled)
 {
 #if MCE_GFX_API_OGL
+#ifdef NBC_WEBOS
+	(void)enabled;
+	SDL_GL_SetSwapInterval(0);
+#else
 #if SDL_VERSION_ATLEAST(1, 3, 0)
 	SDL_GL_SetSwapInterval(enabled ? 1 : 0);
 #else // SDL_VERSION_ATLEAST(1, 3, 0)
@@ -182,15 +189,20 @@ void AppPlatform_sdl::setVSyncEnabled(bool enabled)
 		LOG_W("VSync unsupported on old SDL versions (before 1.2.10)");
 #endif // !SDL_VERSION_ATLEAST(1, 2, 10)
 #endif // !SDL_VERSION_ATLEAST(1, 3, 0)
+#endif
 #endif // MCE_GFX_API_OGL
 }
 
 bool AppPlatform_sdl::isVSyncSwitchable() const
 {
+#ifdef NBC_WEBOS
+	return false;
+#else
 #if MCE_GFX_API_OGL
 	return true;
 #else
 	return false;
+#endif
 #endif
 }
 
@@ -374,6 +386,8 @@ void AppPlatform_sdl::handleControllerButtonEvent(SDL_JoystickID controllerIndex
 void AppPlatform_sdl::handleControllerAxisEvent(SDL_JoystickID controllerIndex, uint8_t axis, int16_t value)
 {
 	float val = value / (float)INT16_MAX; // -32768 to 32767
+	if (val < -1.0f)
+		val = -1.0f;
 
 	switch (axis)
 	{

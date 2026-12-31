@@ -340,8 +340,16 @@ static void resize()
 // Main Loop
 static EM_BOOL main_loop(double time, void *user_data)
 {
+#ifdef NBC_WEBOS
+	static const Uint64 frameTicks = SDL_GetPerformanceFrequency() / 30;
+	static Uint64 nextFrame = 0;
+	if (nextFrame == 0)
+		nextFrame = SDL_GetPerformanceCounter();
+#endif
+
 	// Handle Events
 	handle_events();
+	getPlatform()->pollGameController();
 
 	// Screen Size
 	if (window_resized)
@@ -355,6 +363,23 @@ static EM_BOOL main_loop(double time, void *user_data)
 
 	// Swap Buffers
 	SDL_GL_SwapWindow(window);
+
+#ifdef NBC_WEBOS
+	nextFrame += frameTicks;
+	Uint64 now = SDL_GetPerformanceCounter();
+	if (now < nextFrame)
+	{
+		Uint64 remaining = nextFrame - now;
+		Uint32 delayMs = Uint32(remaining * 1000 / SDL_GetPerformanceFrequency());
+		if (delayMs > 1)
+			SDL_Delay(delayMs - 1);
+		while (SDL_GetPerformanceCounter() < nextFrame) {}
+	}
+	else
+	{
+		nextFrame = now;
+	}
+#endif
 
 	if (g_pApp->wantToQuit())
 	{
@@ -379,11 +404,12 @@ int main(int argc, char *argv[])
 	Logger::setSingleton(new Logger);
 
 	// Setup SDL
-	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) < 0)
+	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0)
 	{
 		LOG_E("Unable To Initialize SDL: %s", SDL_GetError());
 		exit(EXIT_FAILURE);
 	}
+	SDL_GameControllerEventState(SDL_ENABLE);
 
 	preInitGraphics();
 
@@ -444,7 +470,11 @@ int main(int argc, char *argv[])
 	// Start MCPE
 	UsedAppPlatform* appPlatform = new UsedAppPlatform(storagePath, window);
 	appPlatform->m_externalStorageDir = storagePath;
+#ifdef NBC_WEBOS
+	appPlatform->setVSyncEnabled(false);
+#else
 	appPlatform->setVSyncEnabled(true);
+#endif
 	g_pApp = new NinecraftApp;
 	g_pApp->init();
 	

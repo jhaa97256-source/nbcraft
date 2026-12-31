@@ -107,10 +107,10 @@ void TextureOGL::convertToMipmapedTexture(RenderContext& context, unsigned int m
     bindTexture(context);
     TextureBase::convertToMipmapedTexture(mipmaps - 1);
 
-    glTexParameteri(m_state.m_textureTarget, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+    glTexParameteri(m_state.m_textureTarget, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     if (gl::isOpenGLES3() || !gl::isOpenGLES())
     {
-        glTexParameteri(m_state.m_textureTarget, GL_TEXTURE_MAX_LEVEL, mipmaps - 1);
+        glTexParameteri(m_state.m_textureTarget, GL_TEXTURE_MAX_LEVEL, 0);
     }
 
     ErrorHandlerOGL::checkForErrors();
