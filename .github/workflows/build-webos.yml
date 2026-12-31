@@ -3,6 +3,7 @@ name: Build webOS IPK
 on:
   workflow_dispatch:
   push:
+    branches: [ master, main ]
     paths:
       - '.github/workflows/build-webos.yml'
 
@@ -29,12 +30,24 @@ jobs:
           sudo tar -xzf /tmp/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz -C /opt/webos-sdk --strip-components=1
           sudo /opt/webos-sdk/relocate-sdk.sh
 
+      - name: Apply GLES header and CMake fixes
+        run: |
+          if [ -f "thirdparty/GL/GL.hpp" ] && ! grep -q "GLES/glext.h" thirdparty/GL/GL.hpp; then
+            sed -i '/#include <GLES\/gl.h>/a #include <GLES/glext.h>' thirdparty/GL/GL.hpp
+          fi
+          if [ -f "CMakeLists.txt" ] && ! grep -q "NBC_WEBOS_DEFAULT" CMakeLists.txt; then
+            sed -i '/project(nbcraft)/a set(NBC_WEBOS_DEFAULT OFF)\nif(CMAKE_CXX_COMPILER MATCHES "arm-webos-linux-gnueabi")\n  set(NBC_WEBOS_DEFAULT ON)\nendif()\noption(NBC_WEBOS "Build for LG webOS using the webOS SDK" ${NBC_WEBOS_DEFAULT})' CMakeLists.txt
+          fi
+
       - name: Configure and compile ARM binary
         run: |
           source /opt/webos-sdk/environment-setup
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE=/opt/webos-sdk/share/buildroot/toolchainfile.cmake
+            -DCMAKE_TOOLCHAIN_FILE=/opt/webos-sdk/share/buildroot/toolchainfile.cmake \
+            -DNBC_WEBOS=ON \
+            -DNBC_PLATFORM=sdl2 \
+            -DNBC_GFX_API=OGL
           cmake --build build --parallel
 
       - name: Package webOS IPK
@@ -43,6 +56,10 @@ jobs:
           mkdir -p pkg/control dist
 
           BIN_PATH=$(find build -maxdepth 3 -type f -executable -name "*nbcraft*" | head -n 1)
+          if [ -z "$BIN_PATH" ]; then
+            echo "Error: Compiled nbcraft binary not found!"
+            exit 1
+          fi
           cp "$BIN_PATH" pkg/data/usr/palm/applications/com.nbcraft.webos/nbcraft
           chmod +x pkg/data/usr/palm/applications/com.nbcraft.webos/nbcraft
 
